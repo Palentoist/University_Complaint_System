@@ -1,40 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import '../providers/auth_provider.dart';
+import '../providers/theme_provider.dart';
 import '../services/auth_service.dart';
 
-class ProfileScreen extends ConsumerStatefulWidget {
+class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
 
   @override
-  ConsumerState<ProfileScreen> createState() => _ProfileScreenState();
-}
-
-class _ProfileScreenState extends ConsumerState<ProfileScreen> {
-  bool _darkMode = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _loadPrefs();
-  }
-
-  Future<void> _loadPrefs() async {
-    final prefs = await SharedPreferences.getInstance();
-    setState(() => _darkMode = prefs.getBool('darkMode') ?? false);
-  }
-
-  Future<void> _toggleDark(bool value) async {
-    setState(() => _darkMode = value);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool('darkMode', value);
-  }
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final auth = ref.watch(authStateProvider);
     final user = auth.maybeWhen(data: (u) => u, orElse: () => null);
+    final isDark = ref.watch(themeProvider) == ThemeMode.dark;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Profile')),
@@ -44,8 +21,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           Center(
             child: CircleAvatar(
               radius: 50,
-              backgroundColor: Colors.indigo.shade100,
-              child: const Icon(Icons.person, size: 50, color: Colors.indigo),
+              backgroundColor:
+                  user?.isAdmin == true ? Colors.red.shade100 : Colors.indigo.shade100,
+              child: Icon(
+                user?.isAdmin == true ? Icons.admin_panel_settings : Icons.person,
+                size: 50,
+                color: user?.isAdmin == true ? Colors.red : Colors.indigo,
+              ),
             ),
           ),
           const SizedBox(height: 12),
@@ -54,12 +36,21 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 style: const TextStyle(
                     fontSize: 16, fontWeight: FontWeight.bold)),
           ),
+          const SizedBox(height: 4),
+          Center(
+            child: Chip(
+              label: Text(user?.isAdmin == true ? 'ADMIN' : 'STUDENT'),
+              backgroundColor: user?.isAdmin == true
+                  ? Colors.red.shade100
+                  : Colors.blue.shade100,
+            ),
+          ),
           const SizedBox(height: 24),
           SwitchListTile(
             title: const Text('Dark Mode'),
-            secondary: const Icon(Icons.dark_mode),
-            value: _darkMode,
-            onChanged: _toggleDark,
+            secondary: Icon(isDark ? Icons.dark_mode : Icons.light_mode),
+            value: isDark,
+            onChanged: (v) => ref.read(themeProvider.notifier).setDark(v),
           ),
           const Divider(),
           ListTile(

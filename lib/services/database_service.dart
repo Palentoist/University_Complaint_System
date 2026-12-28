@@ -1,7 +1,7 @@
+import 'dart:async';
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
 import 'package:hive/hive.dart';
-import 'dart:async';
 
 class DatabaseService {
   static Database? _db;
@@ -29,7 +29,9 @@ class DatabaseService {
   static Future<void> saveDraft(String title, String desc, String cat) async {
     if (_db == null) return;
     await _db!.insert('drafts', {
-      'title': title, 'description': desc, 'category': cat,
+      'title': title,
+      'description': desc,
+      'category': cat,
     });
   }
 
@@ -59,10 +61,16 @@ class DatabaseService {
     await box.put(id, map);
   }
 
+  static Future<void> deleteComplaint(String id) async {
+    final box = await _complaints;
+    await box.delete(id);
+  }
+
   /// Returns a Stream that emits the full list every time the box changes.
+  /// Pass a userId to filter, or null to get ALL complaints (admin view).
   static Stream<List<Map<String, dynamic>>> complaintsStream(String? userId) {
     final controller = StreamController<List<Map<String, dynamic>>>();
-    Future<Box> boxFuture = _complaints;
+    final boxFuture = _complaints;
 
     void emit() async {
       final box = await boxFuture;
@@ -70,12 +78,11 @@ class DatabaseService {
           .map((e) => Map<String, dynamic>.from(e as Map))
           .where((m) => userId == null || m['userId'] == userId)
           .toList();
-      list.sort((a, b) =>
-          (b['createdAt'] ?? '').compareTo(a['createdAt'] ?? ''));
+      list.sort(
+          (a, b) => (b['createdAt'] ?? '').compareTo(a['createdAt'] ?? ''));
       controller.add(list);
     }
 
-    // emit on box changes
     boxFuture.then((box) {
       emit();
       box.watch().listen((_) => emit());
@@ -101,15 +108,15 @@ class DatabaseService {
 
   static Stream<List<Map<String, dynamic>>> noticesStream() {
     final controller = StreamController<List<Map<String, dynamic>>>();
-    Future<Box> boxFuture = _notices;
+    final boxFuture = _notices;
 
     void emit() async {
       final box = await boxFuture;
       final list = box.values
           .map((e) => Map<String, dynamic>.from(e as Map))
           .toList();
-      list.sort((a, b) =>
-          (b['createdAt'] ?? '').compareTo(a['createdAt'] ?? ''));
+      list.sort(
+          (a, b) => (b['createdAt'] ?? '').compareTo(a['createdAt'] ?? ''));
       controller.add(list);
     }
 
