@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:geolocator/geolocator.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 import '../models/complaint_model.dart';
 import '../providers/auth_provider.dart';
 import '../services/database_service.dart';
@@ -29,13 +31,51 @@ class _SubmitComplaintScreenState extends ConsumerState<SubmitComplaintScreen> {
     'Academic', 'Hostel', 'Transport', 'Cafeteria', 'Infrastructure', 'Other'
   ];
 
+  String? get _uid => ref.read(authStateProvider).valueOrNull?.uid;
+
+  @override
+  void initState() {
+    super.initState();
+    _restoreDraft();
+  }
+
+  Future<void> _restoreDraft() async {
+    final uid = _uid;
+    if (uid == null) return;
+    final d = await DatabaseService.getDraft(uid);
+    if (d == null || !mounted) return;
+    setState(() {
+      _title.text = d['title'];
+      _desc.text = d['description'];
+      _category = d['category'];
+    });
+  }
+
+  @override
+  void dispose() {
+    _title.dispose();
+    _desc.dispose();
+    super.dispose();
+  }
+
   Future<void> _pickImage() async {
     final picker = ImagePicker();
     final picked = await picker.pickImage(
-      source: kIsWeb ? ImageSource.gallery : ImageSource.camera,
+      source: !kIsWeb && (Platform.isAndroid || Platform.isIOS)
+          ? ImageSource.camera
+          : ImageSource.gallery,
       imageQuality: 70,
     );
-    if (picked != null) setState(() => _image = picked);
+    if (picked == null) return;
+    var file = picked;
+    if (!kIsWeb) {
+      // Copy out of the temporary cache so the photo isn't lost
+      final dir = await getApplicationDocumentsDirectory();
+      final path = p.join(dir.path, '${DateTime.now().microsecondsSinceEpoch}_${picked.name}');
+      await picked.saveTo(path);
+      file = XFile(path);
+    }
+    if (mounted) setState(() => _image = file);
   }
 
   Future<void> _getLocation() async {
@@ -45,8 +85,15 @@ class _SubmitComplaintScreenState extends ConsumerState<SubmitComplaintScreen> {
         perm = await Geolocator.requestPermission();
       }
       if (perm == LocationPermission.denied ||
-          perm == LocationPermission.deniedForever) return;
+          perm == LocationPermission.deniedForever) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Allow location access in settings')));
+        }
+        return;
+      }
       final pos = await Geolocator.getCurrentPosition();
+      if (!mounted) return;
       setState(() => _position = pos);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -62,7 +109,7 @@ class _SubmitComplaintScreenState extends ConsumerState<SubmitComplaintScreen> {
   }
 
   Future<void> _submit() async {
-    if (_title.text.isEmpty || _desc.text.isEmpty) {
+    if (_title.text.trim().isEmpty || _desc.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Fill title & description')),
       );
@@ -90,6 +137,7 @@ class _SubmitComplaintScreenState extends ConsumerState<SubmitComplaintScreen> {
         createdAt: DateTime.now(),
       );
       await DatabaseService.addComplaint(complaint.toMap());
+      await DatabaseService.deleteDraft(user.uid);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Complaint submitted!')),
@@ -112,7 +160,9 @@ class _SubmitComplaintScreenState extends ConsumerState<SubmitComplaintScreen> {
   }
 
   Future<void> _saveDraft() async {
-    await DatabaseService.saveDraft(_title.text, _desc.text, _category);
+    final uid = _uid;
+    if (uid == null) return;
+    await DatabaseService.saveDraft(uid, _title.text, _desc.text, _category);
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Draft saved locally')),

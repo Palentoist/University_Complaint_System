@@ -39,6 +39,7 @@ class NoticesScreen extends ConsumerWidget {
           ),
           ElevatedButton(
             onPressed: () async {
+              if (title.text.trim().isEmpty || body.text.trim().isEmpty) return;
               final user = ref.read(authStateProvider).maybeWhen(
                     data: (u) => u,
                     orElse: () => null,
@@ -66,7 +67,9 @@ class NoticesScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Notices & Announcements')),
-      floatingActionButton: FloatingActionButton(
+      floatingActionButton: ref.watch(authStateProvider).valueOrNull?.isAdmin != true
+          ? null
+          : FloatingActionButton(
         onPressed: () => _showAddDialog(context, ref),
         child: const Icon(Icons.add),
       ),

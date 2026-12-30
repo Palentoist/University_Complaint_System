@@ -52,7 +52,7 @@ class ComplaintListScreen extends ConsumerWidget {
               padding: const EdgeInsets.all(8),
               gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: 2,
-                childAspectRatio: 3.4,
+                mainAxisExtent: 100,
               ),
               itemCount: complaints.length,
               itemBuilder: (_, i) => ComplaintCard(
@@ -70,7 +70,7 @@ class ComplaintListScreen extends ConsumerWidget {
               padding: const EdgeInsets.all(8),
               gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: 3,
-                childAspectRatio: 3.2,
+                mainAxisExtent: 100,
               ),
               itemCount: complaints.length,
               itemBuilder: (_, i) => ComplaintCard(

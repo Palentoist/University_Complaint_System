@@ -34,6 +34,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   @override
+  void dispose() {
+    _email.dispose();
+    _pass.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return Scaffold(
       body: Center(
@@ -46,15 +53,28 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.school, size: 80, color: Colors.indigo),
-                  const SizedBox(height: 12),
-                  const Text('UniManage',
-                      style: TextStyle(
-                          fontSize: 26, fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 4),
-                  const Text('University Management & Complaints',
-                      style: TextStyle(color: Colors.grey)),
-                  const SizedBox(height: 32),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(28),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.primary,
+                      borderRadius: const BorderRadius.only(
+                          topLeft: Radius.circular(20), topRight: Radius.circular(72),
+                          bottomLeft: Radius.circular(20), bottomRight: Radius.circular(20)),
+                    ),
+                    child: const Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(Icons.school, size: 48, color: Color(0xFFE9A23B)),
+                        SizedBox(height: 16),
+                        Text('UniManage', style: TextStyle(
+                            fontSize: 32, fontWeight: FontWeight.w800, color: Colors.white)),
+                        Text('Campus notices and complaints',
+                            style: TextStyle(color: Colors.white70)),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 28),
                   TextFormField(
                     controller: _email,
                     keyboardType: TextInputType.emailAddress,

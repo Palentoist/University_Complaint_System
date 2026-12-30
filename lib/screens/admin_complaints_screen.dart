@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/complaint_model.dart';
 import '../providers/complaint_provider.dart';
+import 'complaint_detail_screen.dart';
 import '../services/database_service.dart';
 
 class AdminComplaintsScreen extends ConsumerWidget {
@@ -52,7 +53,6 @@ class AdminComplaintsScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Admin — All Complaints'),
-        backgroundColor: Colors.red.shade50,
       ),
       body: asyncList.when(
         loading: () => const Center(child: CircularProgressIndicator()),
@@ -78,7 +78,10 @@ class AdminComplaintsScreen extends ConsumerWidget {
               return Card(
                 margin:
                     const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                child: Padding(
+                child: InkWell(
+                  onTap: () => Navigator.push(context,
+                      MaterialPageRoute(builder: (_) => ComplaintDetailScreen(complaint: c))),
+                  child: Padding(
                   padding: const EdgeInsets.all(12),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -92,7 +95,7 @@ class AdminComplaintsScreen extends ConsumerWidget {
                           ),
                           Chip(
                             label: Text(c.status.replaceAll('_', ' ')),
-                            backgroundColor: _statusColor(c.status).withOpacity(.15),
+                            backgroundColor: _statusColor(c.status).withValues(alpha: .15),
                             labelStyle: TextStyle(color: _statusColor(c.status)),
                           ),
                         ],
@@ -121,7 +124,7 @@ class AdminComplaintsScreen extends ConsumerWidget {
                           ),
                           ElevatedButton.icon(
                             style: ElevatedButton.styleFrom(
-                                backgroundColor: Colors.red),
+                                backgroundColor: Colors.red, foregroundColor: Colors.white),
                             onPressed: () => _delete(context, c.id),
                             icon: const Icon(Icons.delete, size: 18),
                             label: const Text('Delete'),
@@ -129,6 +132,7 @@ class AdminComplaintsScreen extends ConsumerWidget {
                         ],
                       ),
                     ],
+                  ),
                   ),
                 ),
               );

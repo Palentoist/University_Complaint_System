@@ -1,130 +1,46 @@
-import 'dart:async';
-import 'package:sqflite/sqflite.dart';
-import 'package:path/path.dart';
 import 'package:hive/hive.dart';
 
 class DatabaseService {
-  static Database? _db;
+  static Future<Box> _box(String n) async =>
+      Hive.isBoxOpen(n) ? Hive.box(n) : await Hive.openBox(n);
 
-  static const _complaintsBox = 'complaints';
-  static const _noticesBox = 'notices';
+  // One draft per user, works on every platform
+  static Future<void> saveDraft(String uid, String title, String desc, String cat) async =>
+      (await _box('drafts')).put(uid, {'title': title, 'description': desc, 'category': cat});
+  static Future<Map?> getDraft(String uid) async => (await _box('drafts')).get(uid) as Map?;
+  static Future<void> deleteDraft(String uid) async => (await _box('drafts')).delete(uid);
 
-  // ---------- Sqflite (drafts) ----------
-  static Future<void> init() async {
-    final dbPath = join(await getDatabasesPath(), 'unimanage.db');
-    _db = await openDatabase(
-      dbPath,
-      version: 1,
-      onCreate: (db, _) async {
-        await db.execute('''
-          CREATE TABLE drafts(
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            title TEXT, description TEXT, category TEXT
-          )
-        ''');
-      },
-    );
-  }
-
-  static Future<void> saveDraft(String title, String desc, String cat) async {
-    if (_db == null) return;
-    await _db!.insert('drafts', {
-      'title': title,
-      'description': desc,
-      'category': cat,
-    });
-  }
-
-  static Future<List<Map<String, dynamic>>> getDrafts() async {
-    if (_db == null) return [];
-    return _db!.query('drafts', orderBy: 'id DESC');
-  }
-
-  // ---------- Hive: complaints ----------
-  static Future<Box> get _complaints async {
-    if (Hive.isBoxOpen(_complaintsBox)) return Hive.box(_complaintsBox);
-    return Hive.openBox(_complaintsBox);
-  }
-
-  static Future<void> addComplaint(Map<String, dynamic> data) async {
-    final box = await _complaints;
+  static Future<void> _add(String name, Map<String, dynamic> data) async {
     final id = DateTime.now().microsecondsSinceEpoch.toString();
-    await box.put(id, {...data, 'id': id});
+    await (await _box(name)).put(id, {...data, 'id': id});
   }
+
+  static Future<void> addComplaint(Map<String, dynamic> d) => _add('complaints', d);
+  static Future<void> addNotice(Map<String, dynamic> d) => _add('notices', d);
 
   static Future<void> updateComplaintStatus(String id, String status) async {
-    final box = await _complaints;
+    final box = await _box('complaints');
     final raw = box.get(id);
     if (raw == null) return;
-    final map = Map<String, dynamic>.from(raw as Map);
-    map['status'] = status;
-    await box.put(id, map);
+    await box.put(id, {...Map<String, dynamic>.from(raw as Map), 'status': status});
   }
 
-  static Future<void> deleteComplaint(String id) async {
-    final box = await _complaints;
-    await box.delete(id);
+  static Future<void> deleteComplaint(String id) async =>
+      (await _box('complaints')).delete(id);
+
+  static Stream<List<Map<String, dynamic>>> _watch(String name, [String? userId]) async* {
+    final box = await _box(name);
+    List<Map<String, dynamic>> read() => box.values
+        .map((e) => Map<String, dynamic>.from(e as Map))
+        .where((m) => userId == null || m['userId'] == userId)
+        .toList()
+      ..sort((a, b) => (b['createdAt'] ?? '').compareTo(a['createdAt'] ?? ''));
+    yield read();
+    yield* box.watch().map((_) => read());
   }
 
-  /// Returns a Stream that emits the full list every time the box changes.
-  /// Pass a userId to filter, or null to get ALL complaints (admin view).
-  static Stream<List<Map<String, dynamic>>> complaintsStream(String? userId) {
-    final controller = StreamController<List<Map<String, dynamic>>>();
-    final boxFuture = _complaints;
-
-    void emit() async {
-      final box = await boxFuture;
-      final list = box.values
-          .map((e) => Map<String, dynamic>.from(e as Map))
-          .where((m) => userId == null || m['userId'] == userId)
-          .toList();
-      list.sort(
-          (a, b) => (b['createdAt'] ?? '').compareTo(a['createdAt'] ?? ''));
-      controller.add(list);
-    }
-
-    boxFuture.then((box) {
-      emit();
-      box.watch().listen((_) => emit());
-    });
-
-    return controller.stream;
-  }
-
-  static Stream<List<Map<String, dynamic>>> allComplaintsStream() =>
-      complaintsStream(null);
-
-  // ---------- Hive: notices ----------
-  static Future<Box> get _notices async {
-    if (Hive.isBoxOpen(_noticesBox)) return Hive.box(_noticesBox);
-    return Hive.openBox(_noticesBox);
-  }
-
-  static Future<void> addNotice(Map<String, dynamic> data) async {
-    final box = await _notices;
-    final id = DateTime.now().microsecondsSinceEpoch.toString();
-    await box.put(id, {...data, 'id': id});
-  }
-
-  static Stream<List<Map<String, dynamic>>> noticesStream() {
-    final controller = StreamController<List<Map<String, dynamic>>>();
-    final boxFuture = _notices;
-
-    void emit() async {
-      final box = await boxFuture;
-      final list = box.values
-          .map((e) => Map<String, dynamic>.from(e as Map))
-          .toList();
-      list.sort(
-          (a, b) => (b['createdAt'] ?? '').compareTo(a['createdAt'] ?? ''));
-      controller.add(list);
-    }
-
-    boxFuture.then((box) {
-      emit();
-      box.watch().listen((_) => emit());
-    });
-
-    return controller.stream;
-  }
+  static Stream<List<Map<String, dynamic>>> complaintsStream(String? userId) =>
+      _watch('complaints', userId);
+  static Stream<List<Map<String, dynamic>>> allComplaintsStream() => _watch('complaints');
+  static Stream<List<Map<String, dynamic>>> noticesStream() => _watch('notices');
 }

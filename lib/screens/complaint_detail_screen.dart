@@ -55,7 +55,8 @@ class ComplaintDetailScreen extends StatelessWidget {
                 height: 220,
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(8),
-                  child: kIsWeb
+                  child: kIsWeb ||
+                          !(Platform.isAndroid || Platform.isIOS)
                       ? Center(
                           child: Text(
                             'Lat: ${complaint.latitude}\nLng: ${complaint.longitude}',

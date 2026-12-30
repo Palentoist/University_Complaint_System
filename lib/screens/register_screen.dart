@@ -15,6 +15,11 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   bool _loading = false;
 
   Future<void> _register() async {
+    if (!_email.text.contains('@') || _pass.text.length < 6) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Enter a valid email and at least 6 characters')));
+      return;
+    }
     setState(() => _loading = true);
     try {
       await ref
